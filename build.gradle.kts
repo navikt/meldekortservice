@@ -18,7 +18,7 @@ val ojdbc8Version = "19.3.0.0"
 val postgresVersion = "42.7.15"
 val swaggerVersion = "5.36.0" // Husk å endre versjonen også i resource i SwaggerUi.kt
 val tjenestespecVersion = "2649.f2b69e9"
-val tokenValidationVersion = "7.1.1"
+val tokenValidationVersion = "7.1.2"
 val vaultJdbcVersion = "1.4.1"
 val vaultVersion = "5.1.0"
 
@@ -37,8 +37,8 @@ plugins {
     id("com.github.ManifestClasspath") version "0.1.0-RELEASE"
 
     kotlin("jvm") version "2.5.0"
-    kotlin("plugin.allopen") version "2.4.21"
-    kotlin("plugin.serialization") version "2.4.21"
+    kotlin("plugin.allopen") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
 
     id("com.gradleup.shadow") version "9.6.1"
 
@@ -88,9 +88,9 @@ dependencies {
     implementation("io.ktor:ktor-server-metrics-micrometer:$ktorVersion")
     implementation("io.ktor:ktor-server-netty:$ktorVersion")
     // For å fikse CVE-2026-42587 i io.ktor:ktor-server-netty:3.3.3
-    implementation("io.netty:netty-codec-http2:4.2.21.Final")
+    implementation("io.netty:netty-codec-http2:4.2.22.Final")
     // For å fikse CVE-2026-42577 i io.ktor:ktor-server-netty:3.3.3
-    implementation("io.netty:netty-transport-native-epoll:4.2.21.Final")
+    implementation("io.netty:netty-transport-native-epoll:4.2.22.Final")
     implementation("io.micrometer:micrometer-registry-prometheus:$micrometerVersion")
     implementation("net.logstash.logback:logstash-logback-encoder:$logstashVersion")
     implementation("no.nav.common:util:$navCommonVersion")
