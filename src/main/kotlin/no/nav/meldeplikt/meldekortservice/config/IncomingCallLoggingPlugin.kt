@@ -42,7 +42,11 @@ val IncomingCallLoggingPlugin: ApplicationPlugin<ICDLPConfig> =
                 appendLine("${request.httpMethod.value} ${request.host()}:${request.port()}${request.uri} ${request.httpVersion}")
 
                 request.headers.forEach { header, values ->
-                    appendLine("$header: ${headersToString(values)}")
+                    if (header.equals(HttpHeaders.Authorization, ignoreCase = true)) {
+                        appendLine("$header: <hidden>")
+                    } else {
+                        appendLine("$header: ${headersToString(values)}")
+                    }
                 }
 
                 // empty line before body as in HTTP request
