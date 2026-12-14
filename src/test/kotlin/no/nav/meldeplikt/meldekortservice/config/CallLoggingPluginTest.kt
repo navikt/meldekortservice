@@ -26,6 +26,7 @@ import org.flywaydb.core.api.output.MigrateResult
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.SerializationFeature
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CallLoggingPluginTest : TestBase() {
@@ -81,7 +82,7 @@ class CallLoggingPluginTest : TestBase() {
             .writeValueAsString(meldekortdetaljer)
         val expectedInnRequest = "" +
                 "GET localhost:80$MELDEKORT_PATH?meldekortId=${id} HTTP/1.1\n" +
-                "Authorization: Bearer $token\n" +
+                "Authorization: <hidden>\n" +
                 "X-Request-ID: $callId\n" +
                 "Accept: */*\n" +
                 "User-Agent: ktor-client\n" +
@@ -97,7 +98,7 @@ class CallLoggingPluginTest : TestBase() {
         val expectedUtRequest = "" +
                 "GET https://dummyurl.nav.no:443/api/v2/meldeplikt/meldekort/detaljer?meldekortId=1\n" +
                 "Accept: [application/xml; charset=UTF-8,application/json]\n" +
-                "Authorization: Bearer $DUMMY_TOKEN\n" +
+                "Authorization: <hidden>\n" +
                 "X-Request-ID: $callId\n" +
                 "\n" +
                 "EmptyContent\n"
@@ -221,7 +222,7 @@ class CallLoggingPluginTest : TestBase() {
 
         val expectedInnRequest = "" +
                 "GET localhost:80$MELDEKORT_PATH?meldekortId=$id HTTP/1.1\n" +
-                "Authorization: Bearer $token\n" +
+                "Authorization: <hidden>\n" +
                 "X-Request-ID: $callId\n" +
                 "Accept: */*\n" +
                 "User-Agent: ktor-client\n" +
@@ -237,7 +238,7 @@ class CallLoggingPluginTest : TestBase() {
         val expectedUtRequest = "" +
                 "GET https://dummyurl.nav.no:443/api/v2/meldeplikt/meldekort/detaljer?meldekortId=$id\n" +
                 "Accept: [application/xml; charset=UTF-8,application/json]\n" +
-                "Authorization: Bearer $DUMMY_TOKEN\n" +
+                "Authorization: <hidden>\n" +
                 "X-Request-ID: $callId\n" +
                 "\n" +
                 "EmptyContent\n"
@@ -355,7 +356,7 @@ class CallLoggingPluginTest : TestBase() {
             """<Person><PersonId>1</PersonId><Etternavn>Testesen</Etternavn><Fornavn>Test</Fornavn><Maalformkode>NO</Maalformkode><Meldeform>EMELD</Meldeform><MeldekortListe></MeldekortListe><AntallGjenstaaendeFeriedager>10</AntallGjenstaaendeFeriedager><FravaerListe></FravaerListe></Person>"""
         val json = "{\"personId\":1,\"etternavn\":\"Testesen\",\"fornavn\":\"Test\",\"maalformkode\":\"NO\",\"meldeform\":\"EMELD\",\"meldekortListe\":[],\"antallGjenstaaendeFeriedager\":10,\"fravaerListe\":[]}"
         val expectedInnRequest = "GET localhost:80/meldekortservice/api/v2/historiskemeldekort?antallMeldeperioder=1 HTTP/1.1\n" +
-                "Authorization: Bearer $token\n" +
+                "Authorization: <hidden>\n" +
                 "ident: $DUMMY_FNR\n" +
                 "X-Request-ID: $callId\n" +
                 "Accept: */*\n" +
@@ -370,7 +371,7 @@ class CallLoggingPluginTest : TestBase() {
                 json + "\n"
         val expectedUtRequest = "GET https://dummyurl.nav.no:443/api/v2/meldeplikt/meldekort/historiske?antMeldeperioder=1\n" +
                 "Accept: [application/xml; charset=UTF-8,application/json]\n" +
-                "Authorization: Bearer $DUMMY_TOKEN\n" +
+                "Authorization: <hidden>\n" +
                 "fnr: $DUMMY_FNR\n" +
                 "X-Request-ID: $callId\n" +
                 "\n" +
@@ -447,6 +448,93 @@ class CallLoggingPluginTest : TestBase() {
         assertEquals(expectedUtRequest, kall2.request)
         assertEquals(expectedUtResponse, kall2.response)
         assertEquals("", kall2.logginfo)
+
+        database.closeConnection()
+    }
+
+    @Test
+    fun `skjuler Authorization-header uavhengig av store og små bokstaver`() = testApplication {
+        //
+        // Prepare
+        //
+        database = H2Database("IncomingCallLoggingPluginTest4")
+        dbService = DBService(database)
+
+        defaultDbService = dbService
+        val flywayConfig = mockk<Flyway>()
+        every { flywayConfig.migrate() } returns MigrateResult("", "", "", "")
+
+        val callId = UUIDv7.newUuid().toString()
+        val token = issueTokenWithSub("HKZpfaHyWadeOouYlitjrI-KffTm222X5rrV3xDqfKQ")
+        val outgoingToken = "hemmelig-utgaaende-token"
+
+        val xml =
+            """<Person><PersonId>1</PersonId><Etternavn>Testesen</Etternavn><Fornavn>Test</Fornavn><Maalformkode>NO</Maalformkode><Meldeform>EMELD</Meldeform><MeldekortListe></MeldekortListe><AntallGjenstaaendeFeriedager>10</AntallGjenstaaendeFeriedager><FravaerListe></FravaerListe></Person>"""
+
+        val mockClient = HttpClient(MockEngine) {
+            defaultHttpClientConfig()
+
+            engine {
+                addHandler {
+                    respond(
+                        xml,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Xml.toString())
+                    )
+                }
+            }
+        }
+        val arenaOrdsService = ArenaOrdsService(mockClient)
+
+        environment {
+            config = setOidcConfig()
+        }
+        application {
+            mainModule(
+                env = env,
+                mockDBService = dbService,
+                mockFlywayConfig = flywayConfig,
+                mockArenaOrdsService = arenaOrdsService
+            )
+        }
+
+        //
+        // Run
+        //
+        // Innkommende kall med header-navn i små bokstaver
+        val response = client.get("$API_PATH/v2/historiskemeldekort?antallMeldeperioder=1") {
+            header("authorization", "Bearer $token")
+            header("ident", DUMMY_FNR)
+            header(HttpHeaders.XRequestId, callId)
+        }
+
+        // Utgående kall med header-navn i store bokstaver
+        mockClient.get("https://dummyurl.nav.no/test") {
+            header("AUTHORIZATION", "Bearer $outgoingToken")
+        }
+
+        //
+        // Check
+        //
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        val kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        assertEquals(3, kallLoggListe.size)
+
+        val inn = kallLoggListe.single { it.kallRetning == "INN" }
+        assertTrue(inn.request.contains("authorization: <hidden>\n", ignoreCase = true))
+
+        val ut = kallLoggListe.filter { it.kallRetning == "UT" }
+        assertEquals(2, ut.size)
+        ut.forEach {
+            assertTrue(it.request.contains("authorization: <hidden>\n", ignoreCase = true))
+        }
+
+        kallLoggListe.forEach {
+            assertFalse(it.request.contains(token))
+            assertFalse(it.request.contains(outgoingToken))
+            assertFalse(it.request.contains(DUMMY_TOKEN))
+            assertFalse(it.request.contains("Bearer", ignoreCase = true))
+        }
 
         database.closeConnection()
     }
