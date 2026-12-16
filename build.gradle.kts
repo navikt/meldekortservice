@@ -3,7 +3,7 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
-val flywayVersion = "13.14.0"
+val flywayVersion = "13.15.0"
 val h2Version = "2.5.252"
 val jacksonVersion = "3.3.1"
 val kotlinLoggerVersion = "8.0.7"
@@ -42,7 +42,7 @@ plugins {
 
     id("com.gradleup.shadow") version "9.6.1"
 
-    id("org.flywaydb.flyway") version ("13.14.0")
+    id("org.flywaydb.flyway") version ("13.15.0")
 
     id("org.sonarqube") version "7.6.0.18749"
 
