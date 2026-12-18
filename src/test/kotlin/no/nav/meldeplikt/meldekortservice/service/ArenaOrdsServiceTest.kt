@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.respondOk
 import io.ktor.http.*
 import io.mockk.every
 import io.mockk.mockkStatic
+import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
 import no.nav.meldeplikt.meldekortservice.config.DUMMY_TOKEN
 import no.nav.meldeplikt.meldekortservice.config.Environment
@@ -22,6 +23,7 @@ import no.nav.meldeplikt.meldekortservice.model.meldestatus.Periode
 import no.nav.meldeplikt.meldekortservice.utils.ARENA_ORDS_TOKEN_PATH
 import no.nav.meldeplikt.meldekortservice.utils.defaultObjectMapper
 import no.nav.meldeplikt.meldekortservice.utils.isCurrentlyRunningOnNais
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -50,11 +52,19 @@ class ArenaOrdsServiceTest {
                 <FravaerListe/>
             </Person>""".trimIndent()
 
+    companion object {
+        @BeforeAll
+        @JvmStatic
+        fun setup() {
+            mockkStatic("no.nav.meldeplikt.meldekortservice.utils.UtilsKt")
+            every { isCurrentlyRunningOnNais() } returns false
+        }
 
-    @BeforeAll
-    fun setup() {
-        mockkStatic(::isCurrentlyRunningOnNais)
-        every { isCurrentlyRunningOnNais() } returns false
+        @AfterAll
+        @JvmStatic
+        fun cleanup() {
+            unmockkAll()
+        }
     }
 
     @Nested

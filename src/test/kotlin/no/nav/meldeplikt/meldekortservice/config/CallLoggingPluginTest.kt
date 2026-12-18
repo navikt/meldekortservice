@@ -13,14 +13,24 @@ import io.ktor.http.headersOf
 import io.ktor.server.testing.testApplication
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import no.nav.meldeplikt.meldekortservice.api.TestBase
 import no.nav.meldeplikt.meldekortservice.database.H2Database
 import no.nav.meldeplikt.meldekortservice.database.hentAlleKallLogg
 import no.nav.meldeplikt.meldekortservice.mapper.MeldekortdetaljerMapper
+import no.nav.meldeplikt.meldekortservice.model.database.KallLogg
 import no.nav.meldeplikt.meldekortservice.model.meldekortdetaljer.arena.Meldekort
 import no.nav.meldeplikt.meldekortservice.service.ArenaOrdsService
 import no.nav.meldeplikt.meldekortservice.service.DBService
-import no.nav.meldeplikt.meldekortservice.utils.*
+import no.nav.meldeplikt.meldekortservice.utils.API_PATH
+import no.nav.meldeplikt.meldekortservice.utils.ARENA_ORDS_HENT_HISTORISKE_MELDEKORT
+import no.nav.meldeplikt.meldekortservice.utils.ARENA_ORDS_HENT_MELDEKORTDETALJER
+import no.nav.meldeplikt.meldekortservice.utils.MELDEKORT_PATH
+import no.nav.meldeplikt.meldekortservice.utils.UUIDv7
+import no.nav.meldeplikt.meldekortservice.utils.defaultHttpClientConfig
+import no.nav.meldeplikt.meldekortservice.utils.defaultObjectMapper
+import no.nav.meldeplikt.meldekortservice.utils.mapFraXml
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.output.MigrateResult
 import org.junit.jupiter.api.Test
@@ -28,11 +38,25 @@ import tools.jackson.databind.SerializationFeature
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class CallLoggingPluginTest : TestBase() {
 
     private lateinit var database: H2Database
     private lateinit var dbService: DBService
+
+    // IncomingCallLoggingPlugin stores the response (and status) in the ResponseSent hook.
+    // Since Ktor 3.6.3 the test client may receive the response before that hook has completed,
+    // so wait until every logged call has been updated with a status before asserting.
+    private suspend fun hentAlleFullforteKallLogg(): List<KallLogg> = withTimeout(5.seconds) {
+        var kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        while (kallLoggListe.isEmpty() || kallLoggListe.any { it.status == 0 }) {
+            delay(10.milliseconds)
+            kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        }
+        kallLoggListe
+    }
 
     @Test
     fun `skal lagre request og response med FNR i token`() = testApplication {
@@ -148,7 +172,7 @@ class CallLoggingPluginTest : TestBase() {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(json, response.bodyAsText().replace("NULL", ""))
 
-        val kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        val kallLoggListe = hentAlleFullforteKallLogg()
         assertEquals(2, kallLoggListe.size)
 
         val kall1 = kallLoggListe[0]
@@ -295,7 +319,7 @@ class CallLoggingPluginTest : TestBase() {
         assertEquals(json, response1.bodyAsText())
         assertEquals(HttpStatusCode.ServiceUnavailable, response2.status)
 
-        val kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        val kallLoggListe = hentAlleFullforteKallLogg()
         assertEquals(4, kallLoggListe.size)
 
         val kall1 = kallLoggListe[0]
@@ -422,7 +446,7 @@ class CallLoggingPluginTest : TestBase() {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(json, response.bodyAsText().replace("NULL", ""))
 
-        val kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        val kallLoggListe = hentAlleFullforteKallLogg()
         assertEquals(2, kallLoggListe.size)
 
         val kall1 = kallLoggListe[0]
@@ -517,7 +541,7 @@ class CallLoggingPluginTest : TestBase() {
         //
         assertEquals(HttpStatusCode.OK, response.status)
 
-        val kallLoggListe = database.dbQuery { hentAlleKallLogg() }
+        val kallLoggListe = hentAlleFullforteKallLogg()
         assertEquals(3, kallLoggListe.size)
 
         val inn = kallLoggListe.single { it.kallRetning == "INN" }

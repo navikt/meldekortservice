@@ -47,6 +47,7 @@ open class TestBase {
         @JvmStatic
         fun cleanup() {
             mockOAuth2Server.shutdown()
+            unmockkAll()
         }
     }
 
