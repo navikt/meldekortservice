@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 val flywayVersion = "13.15.0"
-val h2Version = "2.5.252"
+val h2Version = "2.6.260"
 val jacksonVersion = "3.3.1"
 val kotlinLoggerVersion = "8.0.7"
 val ktorVersion = "3.6.3"
